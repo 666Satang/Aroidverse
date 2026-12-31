@@ -260,6 +260,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--sage);box-shadow:0 0 
 /* picker */
 .pick{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:8px 10px;border-radius:16px;min-height:60px}
 .pick:active{background:var(--mint)}
+.pickcnt{padding:6px 10px 4px;font-size:13px;color:var(--muted)}
 .pick+.pick{margin-top:2px}
 .pick .nm{font-weight:600;line-height:1.35}
 .picklist{background:var(--card);border-radius:18px;border:1px solid var(--line);padding:4px;max-height:300px;overflow-y:auto}

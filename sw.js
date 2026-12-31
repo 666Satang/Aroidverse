@@ -1,5 +1,5 @@
 // sw.js — offline shell + stale-while-revalidate
-const VERSION = 'v3.6.0';
+const VERSION = 'v3.6.1';
 const APP_CACHE = 'plantapp-app-' + VERSION;
 const LIB_CACHE = 'plantapp-lib-' + VERSION;
 const PRECACHE = [

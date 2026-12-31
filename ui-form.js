@@ -3,6 +3,22 @@ import { ctx, $, esc, num, str, sum, debounce, money, icon, chIcon, thumbHTML, t
 import { mountMethodField } from './ui-delivery.js';
 import { slotHTML, chooseAndCrop, recrop, getDoc, openViewer, optionsDialog } from './ui-photo.js';
 
+// Fill a .picklist with EVERY match: a count line on top, rows added in steps while scrolling (never silently cut off).
+const PICK_STEP = 60;
+function fillPick(el, list, rowHTML, emptyHTML, unit, key) {
+  if (el._pk !== key) { el._pk = key; el._lim = PICK_STEP; el.scrollTop = 0; }
+  if (!list.length) { el.onscroll = null; el.innerHTML = emptyHTML; return; }
+  let n = Math.min(el._lim, list.length);
+  el.innerHTML = '<div class="pickcnt">' + list.length + ' ' + unit + '</div>' + list.slice(0, n).map(rowHTML).join('');
+  el.onscroll = () => {
+    if (n >= list.length || el.scrollTop + el.clientHeight < el.scrollHeight - 240) return;
+    const to = Math.min(n + PICK_STEP, list.length);
+    el.insertAdjacentHTML('beforeend', list.slice(n, to).map(rowHTML).join(''));
+    n = to; el._lim = n;
+  };
+}
+
+
 // ---------------------------------------------------------------- item picker
 // f = {items:[{plant_id,code,name,unit_price,qty,max?,custom?}], bonus:{plantId:qty already in this order}}
 export function itemsPicker(host, f, onChange) {
@@ -30,10 +46,10 @@ export function itemsPicker(host, f, onChange) {
   }
   function drawRes() {
     const q = R('q').value.trim().toLowerCase();
-    const l = sortPlants(ctx.store.state.plants.filter((p) => num(p.qty) > 0 && stockOf(p.id) > lineQty(p.id) && (!q || (str(p.name) + ' ' + str(p.code) + ' ' + str(p.detail)).toLowerCase().includes(q)))).slice(0, 25);
+    const l = sortPlants(ctx.store.state.plants.filter((p) => num(p.qty) > 0 && stockOf(p.id) > lineQty(p.id) && (!q || (str(p.name) + ' ' + str(p.code) + ' ' + str(p.detail)).toLowerCase().includes(q))));
     R('res').hidden = false;
-    R('res').innerHTML = l.length ? l.map((p) => '<button class="pick" data-act="add" data-id="' + esc(p.id) + '">' + thumbHTML(p, 'sm') + '<span class="grow"><span class="nm trunc" style="display:block">' + esc(p.name) + '</span><span class="sub">' + esc(p.code) + ' · เหลือ ' + num(p.qty) + esc(soldHint(p)) + '</span></span><b class="num">' + money(p.price) + '</b></button>').join('')
-      : '<div class="sub" style="padding:14px;text-align:center">' + (q ? 'ไม่พบต้นไม้ที่ค้นหา' : 'ไม่มีต้นไม้ในสต็อกที่เลือกได้') + '</div>';
+    fillPick(R('res'), l, (p) => '<button class="pick" data-act="add" data-id="' + esc(p.id) + '">' + thumbHTML(p, 'sm') + '<span class="grow"><span class="nm trunc" style="display:block">' + esc(p.name) + '</span><span class="sub">' + esc(p.code) + ' · เหลือ ' + num(p.qty) + esc(soldHint(p)) + '</span></span><b class="num">' + money(p.price) + '</b></button>',
+      '<div class="sub" style="padding:14px;text-align:center">' + (q ? 'ไม่พบต้นไม้ที่ค้นหา' : 'ไม่มีต้นไม้ในสต็อกที่เลือกได้') + '</div>', 'ต้น', q + '|' + getPickSort());
   }
   function addPlant(p) {
     const ex = f.items.find((i) => i.plant_id === p.id);
@@ -187,8 +203,8 @@ export function openOrderForm(opt) {
         };
         const fillCres = () => {
           const q = f.cq.trim().toLowerCase(), r = g('f-cres'); if (!r) return;
-          const l = st.customers.filter((c) => !q || (str(c.name) + ' ' + str(c.contact) + ' ' + str(c.phone) + ' ' + str(c.country)).toLowerCase().includes(q)).slice(0, 8);
-          r.innerHTML = l.length ? l.map((c) => '<button class="pick" data-act="pickc" data-id="' + esc(c.id) + '"><span class="ava ' + esc(c.channel) + '" style="width:38px;height:38px;border-radius:13px">' + chIcon(c.channel) + '</span><span class="grow"><span class="nm trunc" style="display:block">' + esc(c.name) + '</span><span class="sub">' + esc([CH[c.channel], c.country].filter(Boolean).join(' · ')) + '</span></span></button>').join('') : '<div class="sub" style="padding:14px;text-align:center">ไม่พบลูกค้า — กด "ลูกค้าใหม่" ด้านบน</div>';
+          const l = st.customers.filter((c) => !q || (str(c.name) + ' ' + str(c.contact) + ' ' + str(c.phone) + ' ' + str(c.country)).toLowerCase().includes(q));
+          fillPick(r, l, (c) => '<button class="pick" data-act="pickc" data-id="' + esc(c.id) + '"><span class="ava ' + esc(c.channel) + '" style="width:38px;height:38px;border-radius:13px">' + chIcon(c.channel) + '</span><span class="grow"><span class="nm trunc" style="display:block">' + esc(c.name) + '</span><span class="sub">' + esc([CH[c.channel], c.country].filter(Boolean).join(' · ')) + '</span></span></button>', '<div class="sub" style="padding:14px;text-align:center">ไม่พบลูกค้า — กด "ลูกค้าใหม่" ด้านบน</div>', 'คน', q);
         };
         drawSugg = () => {
           const box = g('f-sugg'), t = f.chat.toLowerCase();
@@ -307,8 +323,8 @@ function plantPickDlg(cb) {
   let q = '';
   const d = dialog('เลือกต้นไม้ในสต็อก', '<div class="search"><span>' + icon('search') + '</span><input id="pp-q" placeholder="ค้นหาชื่อหรือรหัส" autocomplete="off"></div>' + sortBarHTML() + '<div class="picklist" id="pp-l" style="max-height:46vh"></div><button class="btn ghost block" data-act="none">ไม่ตรงกับสต็อก / รายการพิเศษ</button>', '', null, { noCancel: true });
   const fill = () => {
-    const l = sortPlants(ctx.store.state.plants.filter((p) => num(p.qty) > 0 && (!q || (str(p.name) + ' ' + str(p.code)).toLowerCase().includes(q)))).slice(0, 25);
-    $('#pp-l', d.el).innerHTML = l.length ? l.map((p) => '<button class="pick" data-act="pk" data-id="' + esc(p.id) + '">' + thumbHTML(p, 'sm') + '<span class="grow"><span class="nm trunc" style="display:block">' + esc(p.name) + '</span><span class="sub">' + esc(p.code) + esc(soldHint(p)) + '</span></span><b class="num">' + money(p.price) + '</b></button>').join('') : '<div class="sub" style="padding:14px;text-align:center">ไม่พบต้นไม้</div>';
+    const l = sortPlants(ctx.store.state.plants.filter((p) => num(p.qty) > 0 && (!q || (str(p.name) + ' ' + str(p.code)).toLowerCase().includes(q))));
+    fillPick($('#pp-l', d.el), l, (p) => '<button class="pick" data-act="pk" data-id="' + esc(p.id) + '">' + thumbHTML(p, 'sm') + '<span class="grow"><span class="nm trunc" style="display:block">' + esc(p.name) + '</span><span class="sub">' + esc(p.code) + esc(soldHint(p)) + '</span></span><b class="num">' + money(p.price) + '</b></button>', '<div class="sub" style="padding:14px;text-align:center">ไม่พบต้นไม้</div>', 'ต้น', q + '|' + getPickSort());
   };
   fill();
   $('#pp-q', d.el).oninput = (e) => { q = e.target.value.trim().toLowerCase(); fill(); };

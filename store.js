@@ -54,6 +54,8 @@ const THUMB_MAX = 12000;          // chars of a thumb data-URL accepted on an or
 const ITEM_FULL_MAX = 900000;     // chars of a full item photo (Firestore doc limit is 1 MiB)
 const PAGE = 50;
 const LS_SYNC = 'plantapp_customers_sync';
+const LS_FULL = 'plantapp_customers_full'; // when the whole customer list was last re-read from the server
+const FULL_EVERY_MS = 24 * 3600 * 1000;
 
 // ---------------------------------------------------------------------------
 // Pure helpers (exported)
@@ -1620,7 +1622,24 @@ export function createStore(adapter, opts) {
       if (ch) changed(false);
       updatePending();
     }));
+    if (full && docs.length && adapter.isOnline()) writeFull(); else reconcileCustomers().catch(() => {});
   }
+  // The delta watch only sees updated_at > lastSync, and updated_at is the writing device's clock: a customer saved offline on
+  // another device and uploaded later is older than lastSync and would never arrive. So re-read the full list once a day.
+  async function reconcileCustomers() {
+    if (!adapter.isOnline()) return;
+    let last = 0;
+    try { last = Number(globalThis.localStorage && globalThis.localStorage.getItem(LS_FULL)) || 0; } catch (e) { /* ignore */ }
+    const age = Date.now() - last;
+    if (age >= 0 && age < FULL_EVERY_MS) return;
+    const docs = await adapter.get({ col: 'customers' });
+    if (!started) return;
+    let ch = false;
+    docs.forEach(d => { if (upsert('customers', d)) ch = true; });
+    if (adapter.isOnline()) writeFull();
+    if (ch) changed(false);
+  }
+  function writeFull() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(LS_FULL, String(Date.now())); } catch (e) { /* ignore */ } }
 
   function start() {
     if (startPromise) return startPromise;
