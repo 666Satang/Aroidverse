@@ -1,7 +1,7 @@
 // Delivery method (ไปรษณีย์ / Lalamove / นัดรับ) + pickup places: pills, form field, place editor (SPEC9 §1).
 import { ctx, $, esc, str, icon, toast, errMsg, dialog } from './ui-core.js';
 
-export const METHODS = [['post', 'ไปรษณีย์'], ['lalamove', 'Lalamove'], ['pickup', 'นัดรับ']];
+export const METHODS = [['pickup', 'นัดรับ'], ['post', 'ไปรษณีย์'], ['lalamove', 'Lalamove']];
 export const PK_COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'];
 const PK_TH = { red: 'แดง', orange: 'ส้ม', yellow: 'เหลือง', green: 'เขียว', teal: 'เขียวน้ำทะเล', blue: 'น้ำเงิน', purple: 'ม่วง', pink: 'ชมพู', grey: 'เทา' };
 const DEFAULT_PLACES = [{ id: 'jj', name: 'JJ', color: 'red' }, { id: 'sj', name: 'เซนแจ้ง', color: 'yellow' }];
